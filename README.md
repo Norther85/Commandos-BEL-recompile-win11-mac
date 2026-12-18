@@ -98,8 +98,8 @@ It checks the Mac first, and for anything missing it stops and says what to do:
 | Python 3.10 or newer | `brew install python`; the script puts pefile and capstone in `pcrecomp/.venv` |
 
 Then it unpacks the game into `commandos-recomp/game`, recompiles
-`comandos.exe` to C (about two minutes), builds it (several minutes the first
-time) and makes `commandos-recomp/build-mac/Commandos - Behind Enemy Lines.app`.
+`comandos.exe` to C (about two minutes), builds it (about a minute) and makes
+`commandos-recomp/build-mac/Commandos - Behind Enemy Lines.app`.
 Open it, or drag it to Applications first: the game is inside it. It uses
 Homebrew's SDL2 and ffmpeg, so keep those installed. Saves and settings go to
 `~/Library/Application Support/Commandos - Behind Enemy Lines`.

@@ -239,15 +239,19 @@ if [ "$KIND" = installer ]; then
   else
     tmp=$PROJ/work/unpack
     rm -rf "$tmp" && mkdir -p "$tmp" || fail "cannot make $tmp"
-    echo "  unpacking (about a minute)"
+    echo "  unpacking"
     if ! innoextract --gog --language "$GOG_LANG" --silent -d "$tmp" "$GIVEN" > "$tmp.log" 2>&1; then
       tail -5 "$tmp.log"
       fail "innoextract could not unpack $(basename "$GIVEN") (its whole output: $tmp.log)"
     fi
     exe=$(find "$tmp" -maxdepth 3 -type f -iname comandos.exe | head -1)
     [ -n "$exe" ] || fail "the installer had no comandos.exe: is it GOG's Commandos: Behind Enemy Lines?"
+    # innoextract puts the installer's own files beside the game's: its setup
+    # pictures (tmp), uninstaller (commonappdata), redistributables (__redist)
+    # and GOG Galaxy's files (app). The game uses none of them.
+    for d in tmp commonappdata __redist app; do rm -rf "${exe%/*}/$d"; done
     rm -f "$GAME"                                  # a link to a folder given before
-    mv "$(dirname "$exe")" "$GAME" || fail "cannot move the game to $GAME"
+    mv "${exe%/*}" "$GAME" || fail "cannot move the game to $GAME"
     rm -rf "$tmp" "$tmp.log"
     printf '%s %s\n' "$(basename "$GIVEN")" "$GOG_LANG" > "$MARK"
     ok "unpacked into commandos-recomp/game"
@@ -347,7 +351,7 @@ else
 fi
 
 # ---------------------------------------------------------------- the build and the app
-step "Building (several minutes the first time)"
+step "Building (about a minute the first time)"
 "$VPY" -I "$MACPORT" build "$PROJ" || fail "the build failed: see above"
 
 step "Making the app"
