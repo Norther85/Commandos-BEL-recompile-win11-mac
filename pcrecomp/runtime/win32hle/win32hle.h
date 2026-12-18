@@ -242,11 +242,42 @@ int      hle_handle_type(uint32_t h);
 int      hle_handle_close(uint32_t h);                /* 1 if it was a handle */
 void     hle_handle_set_closer(int type, void (*fn)(void *));
 
+/* ---- Miles (mss.c) ----
+ * hle_mss_waveout_only: AIL_waveOutOpen fails unless the game has asked for
+ * waveOut (DIG_USE_WAVEOUT), as on a machine without DirectSound. For a game
+ * whose own code reaches into Miles' DirectSound driver (Commandos does, in
+ * that mode only), so that it takes its waveOut path, all public API. */
+extern int hle_mss_waveout_only;
+
+/* ---- a CD in the drive (cdrom.c) ----
+ * A disc folder (tools/macport/disc.py) mounted as a CD-ROM drive: kernel32
+ * reports the letter as DRIVE_CDROM with the disc's label and serial, and the
+ * audio tracks play from the image (runtime/cdda) into the host's sound.
+ * Positions are ms from sector 0; a track's range from hle_cd_track_ms. */
+int         hle_cdrom_mount(char letter, const char *disc_dir);   /* 0: no disc.json there */
+int         hle_cdrom_is(char letter);
+char        hle_cdrom_letter(void);                                /* 0: no CD */
+const char *hle_cdrom_label(void);
+uint32_t    hle_cdrom_serial(void);
+int         hle_cd_tracks(void);                                   /* 0: no audio */
+int         hle_cd_track_audio(int track);
+int         hle_cd_track_ms(int track, uint32_t *start_ms, uint32_t *end_ms);
+void        hle_cd_play_ms(uint32_t from_ms, uint32_t to_ms);
+void        hle_cd_stop(void);
+void        hle_cd_resume(void);
+int         hle_cd_playing(void);
+uint32_t    hle_cd_position_ms(void);
+void        hle_cd_volume(float gain);                             /* 0..1 */
+
 /* ---- paths (hle_path.c) ----
  * Guest (Windows) paths to host paths: drive letters map to host directories
  * (Z: is /), either slash separates, and components match without case.
  * hle_host_path returns 1 when the path exists. */
 void hle_set_drive(char letter, const char *host_root);
+/* The guest's user profile: My Documents and the other shell folders
+ * (SHGetFolderPathA), under host_dir, seen as drive U:. apphost sets it to
+ * <write folder>/User. */
+void hle_set_profile(const char *host_dir);
 int  hle_host_path(const char *guest, char *out, size_t n);
 /* A mod's folder over the game's: reads look in overlay first, writes go
  * there, directory listings show both (hle_path.c). NULL turns it off. */
@@ -268,6 +299,9 @@ int   hle_thread_done(uint32_t h);                 /* a CreateThread handle's th
 uint32_t hle_thread_id_new(void);                  /* an id for a thread about to start (CreateThread's) */
 void     hle_thread_id_adopt(uint32_t tid);        /* that thread, first thing: this is its id */
 uint32_t hle_ticks_ms(void);                       /* GetTickCount */
+void hle_sleep_us(uint64_t us);                    /* sleep, and wake on time (macOS: no timer coalescing) */
+void hle_pace_vblank(void);                         /* HLE_PACETRACE: a wait for the vertical blank */
+unsigned hle_dd_seq(void);                          /* bumped when the primary may have changed */
 void *hle_alloc(uint32_t n);                       /* a zeroed heap block (HeapFree-able), in guest memory */
 void  hle_free(void *p);
 void  hle_enter_cs(uint32_t cs);                   /* a guest CRITICAL_SECTION */
@@ -325,6 +359,7 @@ extern const win32hle_shim win32hle_dinput[];         /* DirectInput: the system
 /* The primary surface, for a presenter: 0 until there is one. seq changes
  * when its pixels or palette may have. */
 int  hle_dd_frame(const uint8_t **px, int *w, int *h, int *pitch, int *bpp, const uint32_t **palette, unsigned *seq);
+uint32_t hle_dd_new_surface(int w, int h, int bpp);   /* an offscreen surface object; bpp 0: the display's */
 void hle_dd_mode(int *w, int *h, int *bpp);
 extern void (*hle_dd_primary_hook)(void);            /* the primary's pixels or palette changed (a blit, an Unlock, a Flip) */
 int  hle_dd_flipping(void);                          /* 1 inside that hook for a Flip: a frame to show, each one */
@@ -337,6 +372,7 @@ int  hle_dsound_buffer_gains(uint32_t buffer, float *l, float *r);   /* a buffer
 extern uint32_t (*hle_dd_surface_qi_hook)(uint32_t surface, const uint8_t *iid);
 /* The same for IDirectDraw::QueryInterface (IDirect3D3, say). */
 extern uint32_t (*hle_dd_qi_hook)(const uint8_t *iid);
+void hle_amstream_register_com(void);                /* CoCreateInstance(CLSID_AMMultiMediaStream): movies (amstream.c) */
 void hle_dsound_register_com(void);                  /* CoCreateInstance(CLSID_DirectSound) (recomp_host_init) */
 /* A host's own sound (a movie's), mixed with the game's buffers: interleaved
  * s16 pushed at its own rate. */

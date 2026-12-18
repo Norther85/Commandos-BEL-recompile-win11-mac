@@ -274,11 +274,12 @@ int hle_host_path(const char *guest, char *out, size_t n) {
     int exists = host_path_plain(guest, out, n);
     char ov[1024];
     struct stat st;
-    /* A file only: a directory stays the game's (the cwd is set through here,
-     * and FindFirstFileA lists both) */
+    /* A file, or a directory the game does not have (one a save made): a
+     * directory both have stays the game's (the cwd is set through here, and
+     * FindFirstFileA lists both) */
     int is_dir = 0;
     (void)st;
-    if (g_overlay && hle_overlay_of(out, ov, sizeof ov) == 1 && cached_stat(ov, &is_dir) && !is_dir) {
+    if (g_overlay && hle_overlay_of(out, ov, sizeof ov) == 1 && cached_stat(ov, &is_dir) && (!is_dir || !exists)) {
         snprintf(out, n, "%s", ov);
         return 1;
     }

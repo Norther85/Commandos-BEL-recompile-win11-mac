@@ -9,6 +9,21 @@ cmake_minimum_required(VERSION 3.20)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 project(commandos C)
 
+if(NOT WIN32)
+  # macOS (Apple silicon or Intel) and Linux: the same lifted C on pcrecomp's
+  # win32hle, no Windows and no Wine. mac/port.c is the whole host
+  # (pcrecomp/docs/MACOS.md):
+  #   cmake -S . -B build-mac -G Ninja && cmake --build build-mac
+  #   build-mac/commandos --game game --cd ../cd/disc
+  set(PCRECOMP "${CMAKE_SOURCE_DIR}/../pcrecomp" CACHE PATH "pcrecomp checkout")
+  if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE RelWithDebInfo)
+  endif()
+  include(${PCRECOMP}/cmake/pcrecomp_hle.cmake)
+  pcrecomp_hle_executable(commandos SOURCES mac/port.c)
+  return()
+endif()
+
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
   message(FATAL_ERROR "the host must be 32-bit: use build.cmd (vcvarsall amd64_x86)")
 endif()

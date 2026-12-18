@@ -33,6 +33,7 @@ void recomp_host_init(void) {
     win32hle_register(win32hle_bink);
     win32hle_register(win32hle_mss);
     hle_dsound_register_com();
+    hle_amstream_register_com();
 }
 
 static int boot(const char *path, uint32_t (*resolve)(const char *)) {
@@ -52,6 +53,10 @@ int recomp_host_boot(const char *path) {
 }
 int recomp_host_boot_permissive(const char *path) {
     boot(path, hle_resolve_or_stub);                /* unresolved -> self-naming stub */
+    return g_booted ? 0 : 1;
+}
+int recomp_host_boot_with(const char *path, uint32_t (*resolve)(const char *)) {
+    boot(path, resolve);                            /* the host's own resolver (apphost.c lists misses) */
     return g_booted ? 0 : 1;
 }
 

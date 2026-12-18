@@ -2,8 +2,9 @@
 cd/
 extract/
 backup-prerelease/
-commandos-recomp/game/
+commandos-recomp/game
 commandos-recomp/work/
+commandos-recomp/work-*/
 commandos-recomp/src/recomp/gen/
 commandos-recomp/build/
 commandos-recomp/build-*/

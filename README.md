@@ -65,6 +65,14 @@ final version"), and saving is disabled in it, also in the original
 full-screen mode. It still runs with this project: its copy protection reads
 four decoy `.AFP` files from the CD, which `tools/make_afp.py` rebuilds from
 the disc image as sparse files.
+It also plays a quarter faster than the release: it holds each frame to 40 ms
+(25 a second), the release to 50 ms (20 a second).
+
+## On a Mac
+
+`pcrecomp/tools/macport/macport.py` builds a native `.app` for Apple silicon
+from the same lifted code, with the GOG copy of the 2009 release as the game.
+See [pcrecomp/docs/MACOS.md](pcrecomp/docs/MACOS.md).
 
 ## Layout
 

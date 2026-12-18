@@ -82,8 +82,45 @@ static void guest(void) {
     eax = 0;
 }
 
-const recomp_dispatch_entry_t recomp_dispatch_table[] = { { ENTRY_VA, guest } };
-const uint32_t recomp_dispatch_count = 1;
+/* The shell folders and path helpers a 2000s game saves through (Commandos'
+ * 2009 release: Documents\Pyro Studios\Commandos\OUTPUT), and a file made
+ * only to be read in a folder that is not there, which fails as on Windows. */
+#define ENTRY_VA2 0x00402000u
+#define OPEN_ALWAYS 4u
+static uint32_t V_Append, V_Folder, V_MkDirs, V_Exists;
+static uint32_t g_buf, g_more1, g_more2, g_deep, g_probe, g_probe_ok;
+static uint32_t r_append1, r_append2, r_folder, r_mk1, r_mk2, r_exists, r_probe, r_probe_ok;
+static char s_append1[260], s_append2[260], s_folder[260];
+static void guest_shell(void) {
+    GUEST_PROLOGUE(ENTRY_VA2);
+    strcpy((char *)hle_ptr(g_buf), "U:\\Documents");
+    PUSH32(esp, g_more1); PUSH32(esp, g_buf); RECOMP_ICALL(V_Append);           /* "\\Pyro Studios" */
+    r_append1 = eax, strcpy(s_append1, (const char *)hle_ptr(g_buf));
+    PUSH32(esp, g_more2); PUSH32(esp, g_buf); RECOMP_ICALL(V_Append);           /* "x\\..\\.\\Commandos" */
+    r_append2 = eax, strcpy(s_append2, (const char *)hle_ptr(g_buf));
+    PUSH32(esp, g_buf); PUSH32(esp, 0); PUSH32(esp, 0); PUSH32(esp, 0x8005); PUSH32(esp, 0);
+    RECOMP_ICALL(V_Folder);                                                    /* CSIDL_PERSONAL | CREATE */
+    r_folder = eax, strcpy(s_folder, (const char *)hle_ptr(g_buf));
+    PUSH32(esp, 0); PUSH32(esp, g_deep); PUSH32(esp, 0); RECOMP_ICALL(V_MkDirs);
+    r_mk1 = eax;
+    PUSH32(esp, 0); PUSH32(esp, g_deep); PUSH32(esp, 0); RECOMP_ICALL(V_MkDirs);
+    r_mk2 = eax;
+    PUSH32(esp, g_deep); RECOMP_ICALL(V_Exists);
+    r_exists = eax;
+    PUSH32(esp, 0); PUSH32(esp, 0); PUSH32(esp, OPEN_ALWAYS); PUSH32(esp, 0);
+    PUSH32(esp, 0); PUSH32(esp, GENERIC_READ); PUSH32(esp, g_probe);
+    RECOMP_ICALL(V_Create);
+    r_probe = eax;
+    PUSH32(esp, 0); PUSH32(esp, 0); PUSH32(esp, OPEN_ALWAYS); PUSH32(esp, 0);
+    PUSH32(esp, 0); PUSH32(esp, GENERIC_READ); PUSH32(esp, g_probe_ok);
+    RECOMP_ICALL(V_Create);
+    r_probe_ok = eax;
+    if (r_probe_ok != 0xFFFFFFFFu) { PUSH32(esp, r_probe_ok); RECOMP_ICALL(V_Close); }
+    eax = 0;
+}
+
+const recomp_dispatch_entry_t recomp_dispatch_table[] = { { ENTRY_VA, guest }, { ENTRY_VA2, guest_shell } };
+const uint32_t recomp_dispatch_count = 2;
 
 int main(void) {
     remove(g_ini_host);   /* the append-writer starts clean */
@@ -162,6 +199,36 @@ int main(void) {
         MEM32(a) = (uint32_t)-100000000, MEM32(a + 4) = 7, MEM32(a + 8) = 0;
         hle_guest_format(out, sizeof out, "%-------------------*lld", a);
         ok("guest format: a long spec stays in its buffer", out[0] == '7');
+    }
+
+    {
+        system("rm -rf /tmp/hleprof /tmp/hleov && mkdir -p /tmp/hleov/game/maps /tmp/hleov/mod");
+        win32hle_register(win32hle_advapi32);
+        V_Append = hle_resolve("PathAppendA"), V_Folder = hle_resolve("SHGetFolderPathA");
+        V_MkDirs = hle_resolve("SHCreateDirectoryExA"), V_Exists = hle_resolve("PathFileExistsA");
+        ok("shell folder shims resolve", V_Append && V_Folder && V_MkDirs && V_Exists);
+        hle_set_profile("/tmp/hleprof");
+        hle_set_drive('C', "/tmp/hleov/game");
+        hle_set_overlay("/tmp/hleov/game", "/tmp/hleov/mod");
+        g_buf = hle_va(hle_alloc(1024));
+        g_more1 = hle_guest_strdup("\\Pyro Studios"), g_more2 = hle_guest_strdup("x\\..\\.\\Commandos");
+        g_deep = hle_guest_strdup("U:\\Documents\\Pyro Studios\\Commandos\\OUTPUT");
+        g_probe = hle_guest_strdup("C:\\NOSUCH\\MAPA0000.MIS"), g_probe_ok = hle_guest_strdup("C:\\MAPS\\NEW.MIS");
+        mach_enter();
+        guest_shell();
+        mach_leave();
+        ok("PathAppendA: one backslash between", r_append1 == 1 && !strcmp(s_append1, "U:\\Documents\\Pyro Studios"));
+        ok("PathAppendA: . and .. folded", r_append2 == 1 && !strcmp(s_append2, "U:\\Documents\\Pyro Studios\\Commandos"));
+        ok("SHGetFolderPathA: My Documents on U:, made", r_folder == 0 && !strcmp(s_folder, "U:\\Documents") &&
+           access("/tmp/hleprof/Documents", F_OK) == 0);
+        ok("SHCreateDirectoryExA: every level made, then already there", r_mk1 == 0 && r_mk2 == 183 &&
+           access("/tmp/hleprof/Documents/Pyro Studios/Commandos/OUTPUT", F_OK) == 0);
+        ok("PathFileExistsA: a folder", r_exists == 1);
+        ok("CreateFileA read-only OPEN_ALWAYS in a missing folder fails, nothing made",
+           r_probe == 0xFFFFFFFFu && access("/tmp/hleov/mod/NOSUCH", F_OK) != 0 && access("/tmp/hleov/game/NOSUCH", F_OK) != 0);
+        ok("CreateFileA read-only OPEN_ALWAYS in the game's folder makes the file in the overlay",
+           r_probe_ok != 0xFFFFFFFFu && access("/tmp/hleov/mod/maps/NEW.MIS", F_OK) == 0);
+        hle_set_overlay(NULL, NULL);
     }
 
     if (fails == 0) printf("kernel32_ext_selftest: all checks passed\n");

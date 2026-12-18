@@ -56,8 +56,28 @@ FILL_TABLES = {}
 
 
 # Code reached only through a register loaded with its address, which nothing
-# calls or jumps to directly: {module: [VA, ...]}, lifted as aliases. None yet.
+# calls or jumps to directly: {module: [VA, ...]}, lifted as aliases. Each
+# exe's own list is in work/<module>.extra-entries.json ({"entries":
+# ["0x..."]}), which lift_module reads, so a list found for one build of the
+# game is never applied to another. pcrecomp/tools/macport/liftcheck.py
+# lists candidates: table slots and loaded addresses the lift never decoded.
+# The kind it finds: Commandos has no RTTI, so the catalog seeds no vtable,
+# and methods only ever called virtually go unlifted. An ICALL to one skips
+# the call and returns eax = 0 (recomp_types.h) without popping its stdcall
+# arguments. In the 1998 CD exe, 0x00545550 (a commando standing up calls it)
+# crashed the game that way: the catalog started a function a byte early, at
+# 0x0054554F, inside the jump table that ends there, and decoded
+# `push ebx; push esi` as `add [ebx+0x56], dl`.
 EXTRA_ENTRIES = {}
+
+
+def extra_entries(name):
+    """EXTRA_ENTRIES[name], and work/<name>.extra-entries.json's list."""
+    out = list(EXTRA_ENTRIES.get(name, ()))
+    path = os.path.join(WORK, name + '.extra-entries.json')
+    if os.path.exists(path):
+        out += [int(a, 16) if isinstance(a, str) else a for a in json.load(open(path))['entries']]
+    return out
 
 
 def register_jump_tables(md, code, cs, ce, read):
@@ -121,7 +141,7 @@ def lift_module(name, split):
         want = {e['address'] for e in json.load(open(seeds)) if cs <= e['address'] < ce} - set(byaddr)
     for a in want:
         byaddr[a] = {'address': a, 'entry_kind': 'start'}
-    for a in EXTRA_ENTRIES.get(name, ()):
+    for a in extra_entries(name):
         byaddr.setdefault(a, {'address': a, 'entry_kind': 'alias'})
 
     md = Cs(CS_ARCH_X86, CS_MODE_32)
