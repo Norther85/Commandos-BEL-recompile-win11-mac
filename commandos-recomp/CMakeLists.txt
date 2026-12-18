@@ -14,7 +14,8 @@ if(NOT WIN32)
   # win32hle, no Windows and no Wine. mac/port.c is the whole host
   # (pcrecomp/docs/MACOS.md):
   #   cmake -S . -B build-mac -G Ninja && cmake --build build-mac
-  #   build-mac/commandos --game game --cd ../cd/disc
+  #   build-mac/commandos --game game          (--cd DIR for a CD version)
+  # ../build-mac.sh does it all, from GOG's installer to the .app.
   set(PCRECOMP "${CMAKE_SOURCE_DIR}/../pcrecomp" CACHE PATH "pcrecomp checkout")
   if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE RelWithDebInfo)

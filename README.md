@@ -1,8 +1,9 @@
 # Commandos: Behind Enemy Lines — static recompilation
 
 Commandos: Behind Enemy Lines (Pyro Studios / Eidos, 1998), **statically
-recompiled to C** and run natively on modern Windows: in a scalable window or
-borderless full screen, at the original 4:3, with the full-length FMV videos.
+recompiled to C** and run natively on modern Windows and on Macs with Apple
+silicon: in a scalable window or borderless full screen, at the original 4:3,
+with the full-length FMV videos.
 
 The toolkit is [sp00nznet/pcrecomp](https://github.com/sp00nznet/pcrecomp)
 (MIT), kept in `pcrecomp/` with the fixes listed below. Its `LICENSE` and
@@ -28,6 +29,7 @@ The toolkit is [sp00nznet/pcrecomp](https://github.com/sp00nznet/pcrecomp)
 | Speed | The game's own timing; the picture is drawn on its own thread |
 | CD music (red-book audio tracks) | Not yet |
 | Multiplayer | Not tested |
+| Mac | A native app for Apple silicon, built by `./build-mac.sh` ([below](#on-a-mac)) |
 
 ### Added here (on top of pcrecomp)
 
@@ -51,6 +53,11 @@ The toolkit is [sp00nznet/pcrecomp](https://github.com/sp00nznet/pcrecomp)
   the CD drive (`--cd DIR`), for versions that check for the disc.
 - **Registry functions** `RegQueryInfoKeyA` and `RegEnumValueA` were added to
   native32's private registry.
+- **A Mac host.** pcrecomp's portable Win32 (`runtime/win32hle`) runs the
+  same lifted C on macOS: a host with SDL2 for the window, sound and input,
+  DirectShow movies on ffmpeg, Windows' timing, folders and double clicks.
+  `tools/macport/` checks the Mac, builds and tests the game and makes the app
+  ([pcrecomp/docs/MACOS.md](pcrecomp/docs/MACOS.md)).
 
 ## Which version of the game
 
@@ -70,15 +77,57 @@ It also plays a quarter faster than the release: it holds each frame to 40 ms
 
 ## On a Mac
 
-`pcrecomp/tools/macport/macport.py` builds a native `.app` for Apple silicon
-from the same lifted code, with the GOG copy of the 2009 release as the game.
-See [pcrecomp/docs/MACOS.md](pcrecomp/docs/MACOS.md).
+A native app for Macs with Apple silicon (M1 or newer), built on your Mac from
+your own copy of the game: no Windows, Wine or emulator. Use the 2009 release
+as GOG sells it. On gog.com, open the game in your library and download its
+offline backup installer (the Windows one): both files, the `.exe` and the
+`-1.bin`. Then, in Terminal, in this repository's folder:
+
+```bash
+./build-mac.sh "$HOME/Downloads/setup_commandos_-_behind_enemy_lines_1.1_(23145).exe"
+```
+
+It checks the Mac first, and for anything missing it stops and says what to do:
+
+| It needs | How to get it |
+|---|---|
+| A Mac with Apple silicon, about 2 GB free | |
+| Xcode's command line tools (the C compiler) | `xcode-select --install` |
+| Homebrew | [brew.sh](https://brew.sh) |
+| cmake, ninja, pkgconf, sdl2, sdl2_ttf, ffmpeg, innoextract | `brew install ...`: the script offers to run it |
+| Python 3.10 or newer | `brew install python`; the script puts pefile and capstone in `pcrecomp/.venv` |
+
+Then it unpacks the game into `commandos-recomp/game`, recompiles
+`comandos.exe` to C (about two minutes), builds it (several minutes the first
+time) and makes `commandos-recomp/build-mac/Commandos - Behind Enemy Lines.app`.
+Open it, or drag it to Applications first: the game is inside it. It uses
+Homebrew's SDL2 and ffmpeg, so keep those installed. Saves and settings go to
+`~/Library/Application Support/Commandos - Behind Enemy Lines`.
+
+Instead of the installer, you can give the folder with `comandos.exe`, copied
+from a PC the game is installed on. Later runs need no argument: they rebuild
+what has changed.
+
+| Option | Effect |
+|---|---|
+| `--check` | Only check the Mac and the game |
+| `--install` | Install what is missing with Homebrew, without asking |
+| `--language de-DE` | The language to unpack from GOG's installer: `en-US` (the default), `de-DE`, `es-ES`, `fr-FR` or `it-IT` |
+| `--relift` | Recompile to C again, even if the C is up to date |
+| `--smoke` | Then a 66-second test run, without a window |
+
+In the game, **F11** switches full screen, **F12** sharp or smooth scaling, and
+**Ctrl+Cmd** lets go of the mouse. How the Mac port works, and how to bring
+other pcrecomp games to the Mac: [pcrecomp/docs/MACOS.md](pcrecomp/docs/MACOS.md).
 
 ## Layout
 
 ```
-pcrecomp/           the recompiler toolkit and the native32 runtime
-commandos-recomp/   the Commandos project: lifting scripts, the Windows host
+build-mac.sh        builds the Mac app (see "On a Mac")
+pcrecomp/           the recompiler toolkit, the native32 runtime (Windows) and
+                    win32hle (the Mac's Win32)
+commandos-recomp/   the Commandos project: lifting scripts, the Windows host,
+                    mac/ (the Mac host)
 screenshots/        the pictures above
 ```
 
@@ -117,8 +166,8 @@ Build `build\commandos.exe` (several minutes; the generated C is large):
 .\build.cmd
 ```
 
-`rebase.py` warns that the exe is not the one it was written for: the 2009
-exe is a different build from the 1998 one. That is expected.
+`rebase.py` names the exe it finds. If it warns that the exe is not one this
+project knows (the 1998 CDs and GOG's 2009 release), addresses may differ.
 
 ## 2. Play
 

@@ -9,7 +9,7 @@ step:
 
 | Step | Command (from the project folder) | What it makes |
 |---|---|---|
-| 1 | `macport.py doctor [--fix]` | checks Xcode's tools, Homebrew (cmake ninja pkgconf sdl2 sdl2_ttf ffmpeg) and `pcrecomp/.venv` (pefile, capstone) |
+| 1 | `macport.py doctor [--fix]` | checks Xcode's tools, Homebrew (cmake ninja pkgconf sdl2 sdl2_ttf ffmpeg) and `pcrecomp/.venv` (pefile and capstone, as `requirements.txt` pins them) |
 | 2 | `macport.py disc GAME.cue --out ../cd/disc` | the CD as a folder the game sees as drive D: |
 | 3 | `macport.py census game/GAME.EXE` | every import, COM class and middleware the game wants, and which ones win32hle lacks |
 | 4 | `macport.py init . --title "..." --exe GAME.EXE` | `mac/port.c`, a Mac branch in `CMakeLists.txt`, `mac/macport.json` |
@@ -26,7 +26,9 @@ where `src/recomp/gen/` and `work/rebased/<exe>` exist.
 
 Commandos: Behind Enemy Lines (`commandos-recomp/`) was the first game through
 this pipeline. It plays its intro and mission movies, menus, briefings and
-missions, with its music, speech and effects.
+missions, with its music, speech and effects. For it, `build-mac.sh` at the top
+of the repository does every step, from GOG's installer to the `.app`
+(README.md).
 
 ## What the game sees
 
@@ -140,8 +142,10 @@ Variables: `HLE_FILETRACE=1` logs file opens (`2` also logs reads and seeks),
   taking its arguments off the stack, and the game crashes a little later.
   `tools/macport/liftcheck.py <rebased exe> <entries.json> <gen dir>` (with the
   .venv's Python) lists the pointers into the code that no lifted function
-  covers. List the real ones in `work/<exe>.extra-entries.json`
-  (`{"entries": ["0x..."]}`) and lift again.
+  covers. Lift again with the real ones as extra entries. Commandos'
+  `run_lift.py` keeps them in `extra-entries.json`, under the sha256 of the exe
+  they belong to, and also reads `work/<exe>.extra-entries.json`
+  (`{"exe_sha256": "...", "entries": ["0x..."]}`) for a list being tried out.
 
 ## When a game runs too fast or too slow
 
