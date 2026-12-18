@@ -22,10 +22,16 @@ ROOT = os.path.dirname(HERE)
 MODULES = {
     'Comandos.exe': 0x00400000,   # linked base: unchanged
 }
-# The exe this project was made with: the 1998 Win95 retail CD (EIDOS),
-# COMANDOS\Comandos.exe, linked 1998-07-31. Other versions need the addresses
-# in run_lift.py and host.c checked.
-KNOWN = {'Comandos.exe': 'd4d0c4d62726e80a58607a169423bbb836c19e68b75052c6981824969f02c633'}
+# The exes this project has been run with, by sha256. It was made with the
+# 1998 Win95 retail CD (EIDOS). Other versions need the addresses in
+# run_lift.py, extra-entries.json and host.c checked.
+KNOWN = {'Comandos.exe': {
+    'd4d0c4d62726e80a58607a169423bbb836c19e68b75052c6981824969f02c633':
+        'the 1998 Win95 retail CD (EIDOS), COMANDOS\\Comandos.exe, linked 1998-07-31',
+    '1c175899c022de70710c34bc6300f46097fb60145a96dca89593d2123a3a2b4a': 'the 1998 European CD',
+    '349fab97a81f0e1403adaac410d38a08b0bb92f8399405715e6e0c640a2d0dd7':
+        'the 2009 release, as GOG sells it (installer 1.1, build 23145)',
+}}
 # Byte patches applied to the images, before lifting: (module, VA, the
 # original bytes, the new ones). Each is checked against the original.
 PATCHES = []
@@ -66,8 +72,11 @@ def main():
     for name, base in MODULES.items():
         raw = open(find(game, name), 'rb').read()
         digest = hashlib.sha256(raw).hexdigest()
-        if KNOWN.get(name) and digest != KNOWN[name]:
-            print('warning: %s is not the known retail exe (sha256 %s); addresses may differ' % (name, digest))
+        known = KNOWN.get(name, {})
+        if known and digest not in known:
+            print('warning: %s is not an exe this project knows (sha256 %s); addresses may differ' % (name, digest))
+        elif known:
+            print('%s: %s' % (name, known[digest]))
         img = bytearray(rebase(raw, base))
         pe = pefile.PE(data=bytes(img))
         for mod, va, old, new in PATCHES:

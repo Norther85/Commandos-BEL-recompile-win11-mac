@@ -11,6 +11,7 @@ and the dispatch table are rebuilt from work/<module>.entries.json on every run.
 """
 import argparse
 import glob
+import hashlib
 import json
 import os
 import re
@@ -57,10 +58,12 @@ FILL_TABLES = {}
 
 # Code reached only through a register loaded with its address, which nothing
 # calls or jumps to directly: {module: [VA, ...]}, lifted as aliases. Each
-# exe's own list is in work/<module>.extra-entries.json ({"entries":
-# ["0x..."]}), which lift_module reads, so a list found for one build of the
-# game is never applied to another. pcrecomp/tools/macport/liftcheck.py
-# lists candidates: table slots and loaded addresses the lift never decoded.
+# build of the game has its own list, in extra-entries.json under the sha256
+# of its exe, so a list found for one build is never applied to another.
+# work/<module>.extra-entries.json ({"exe_sha256": "...", "entries":
+# ["0x..."]}) is read too, for a list being tried out.
+# pcrecomp/tools/macport/liftcheck.py lists candidates: table slots and
+# loaded addresses the lift never decoded.
 # The kind it finds: Commandos has no RTTI, so the catalog seeds no vtable,
 # and methods only ever called virtually go unlifted. An ICALL to one skips
 # the call and returns eax = 0 (recomp_types.h) without popping its stdcall
@@ -71,12 +74,35 @@ FILL_TABLES = {}
 EXTRA_ENTRIES = {}
 
 
+def exe_sha256(name):
+    """The sha256 of the game's own copy of the module (game/<name>, any case): it names the build."""
+    game = os.path.join(_HERE, 'game')
+    for f in sorted(os.listdir(game)) if os.path.isdir(game) else ():
+        if f.lower() == name.lower():
+            with open(os.path.join(game, f), 'rb') as fh:
+                return hashlib.sha256(fh.read()).hexdigest()
+    return None
+
+
 def extra_entries(name):
-    """EXTRA_ENTRIES[name], and work/<name>.extra-entries.json's list."""
-    out = list(EXTRA_ENTRIES.get(name, ()))
+    """EXTRA_ENTRIES[name], and this build's lists in extra-entries.json and
+    work/<name>.extra-entries.json."""
+    out, got = list(EXTRA_ENTRIES.get(name, ())), []
+    digest = exe_sha256(name)
+    with open(os.path.join(_HERE, 'extra-entries.json')) as f:
+        build = json.load(f).get(name, {}).get(digest) if digest else None
+    if build:
+        out += [int(a, 16) for a in build['entries']]
+        got.append('%d from extra-entries.json, for %s' % (len(build['entries']), build['exe']))
     path = os.path.join(WORK, name + '.extra-entries.json')
     if os.path.exists(path):
-        out += [int(a, 16) if isinstance(a, str) else a for a in json.load(open(path))['entries']]
+        with open(path) as f:
+            trial = json.load(f)
+        if trial.get('exe_sha256') in (None, digest):
+            out += [int(a, 16) if isinstance(a, str) else a for a in trial['entries']]
+            got.append('%d from %s' % (len(trial['entries']), os.path.relpath(path, _HERE)))
+    print('    extra entries: ' + ('; '.join(got) if got else 'none for this build (sha256 %s)' % digest),
+          flush=True)
     return out
 
 

@@ -46,6 +46,7 @@ sys.path.insert(0, os.path.join(PCRECOMP, 'tools', 'pe'))
 import rsrc  # noqa: E402  # pyright: ignore[reportMissingImports]  pcrecomp/tools/pe/rsrc.py
 
 VENV_PY = os.path.join(PCRECOMP, '.venv', 'bin', 'python')
+REQUIREMENTS = os.path.join(PCRECOMP, 'requirements.txt')   # pefile and capstone, the tested versions
 BUILD = 'build-mac'
 
 
@@ -125,7 +126,7 @@ def cmd_doctor(a):
             say('  brew install ' + ' '.join(missing))
         if not py_ok:
             say(f'  python3 -m venv {shq(os.path.dirname(os.path.dirname(VENV_PY)))} && '
-                f'{shq(VENV_PY)} -m pip install pefile capstone')
+                f'{shq(VENV_PY)} -m pip install -r {shq(REQUIREMENTS)}')
         say('(or: macport.py doctor --fix)')
         return 1
     if missing:
@@ -133,7 +134,7 @@ def cmd_doctor(a):
     if not py_ok:
         if not os.path.exists(VENV_PY):
             check([sys.executable, '-m', 'venv', os.path.dirname(os.path.dirname(VENV_PY))])
-        check([VENV_PY, '-m', 'pip', 'install', 'pefile', 'capstone'])
+        check([VENV_PY, '-m', 'pip', 'install', '-r', REQUIREMENTS])
     return 0
 
 

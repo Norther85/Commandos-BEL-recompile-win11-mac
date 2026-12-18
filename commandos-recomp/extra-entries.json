@@ -1,0 +1,15 @@
+{
+  "why": "Functions the lift must start that tools/catalog.py never finds: code reached only through an address kept in a table or a register. run_lift.py adds a list only to the build of the exe whose sha256 is its key. Without them a call to one does nothing (an unresolved ICALL returns without popping its arguments) and the game crashes later. pcrecomp/tools/macport/liftcheck.py lists candidates.",
+  "Comandos.exe": {
+    "349fab97a81f0e1403adaac410d38a08b0bb92f8399405715e6e0c640a2d0dd7": {
+      "exe": "the 2009 release, as GOG sells it (installer 1.1, build 23145, every language)",
+      "why": "C++ static initializers in the CRT's startup table at 0x006DB2B0 that the catalog never decoded: unlifted, _initterm skips them and their globals stay unbuilt",
+      "entries": ["0x006CF0D0", "0x006CF3C0", "0x006CF4C0"]
+    },
+    "1c175899c022de70710c34bc6300f46097fb60145a96dca89593d2123a3a2b4a": {
+      "exe": "the 1998 European CD",
+      "why": "table slots the lift never decoded; a commando standing up calls 0x00545550, and the game crashed there",
+      "entries": ["0x004F3410", "0x00545550", "0x0057C8E0"]
+    }
+  }
+}
